@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PHC Performance Dashboard</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- DM Sans -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..900;1,9..40,400..900&display=swap" rel="stylesheet">
+
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+
+<!-- SheetJS (xlsx) -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<script>
+tailwind.config = {
+  safelist: [
+    'bg-primary','bg-secondary','bg-tertiary',
+    'text-primary','text-secondary','text-tertiary',
+    'bg-primary/10','bg-secondary/10','bg-tertiary/10',
+    'bg-primary-fixed','bg-secondary-fixed','bg-tertiary-fixed',
+    'bg-primary-fixed/40','bg-secondary-fixed/40','bg-tertiary-fixed/40',
+    'hover:bg-primary','hover:bg-secondary','hover:bg-tertiary',
+    'shadow-candy-pink','shadow-candy-purple','shadow-candy-blue',
+    'shadow-pink-btn','shadow-purple-btn','shadow-blue-btn',
+  ],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+      },
+      colors: {
+        primary:           '#e040a0',
+        'primary-fixed':   '#ffd6ee',
+        'primary-container': '#f080c0',
+        'on-primary':      '#ffffff',
+        'on-primary-fixed':'#3d0028',
+        'on-primary-container': '#2e1a28',
+        secondary:         '#7c52aa',
+        'secondary-fixed': '#eedcff',
+        'secondary-container': '#eedcff',
+        'on-secondary':    '#ffffff',
+        'on-secondary-container': '#2e2040',
+        tertiary:          '#0096cc',
+        'tertiary-fixed':  '#c8eaff',
+        'tertiary-container': '#40c0ee',
+        'on-tertiary':     '#ffffff',
+        background:        '#fef7ff',
+        surface:           '#ffffff',
+        'surface-container': '#f8eef8',
+        'surface-container-low': '#fdf6fc',
+        'surface-container-high': '#f2e8f2',
+        'on-surface':      '#2e1a28',
+        'on-surface-variant': '#6b5b6f',
+        outline:           '#d9c8d9',
+        'outline-variant': '#ebdfeb',
+        error:             '#dc2626',
+        success:           '#16a34a',
+      },
+      boxShadow: {
+        'candy-pink':   '0 8px 30px rgba(224, 64, 160, 0.12)',
+        'candy-purple': '0 8px 30px rgba(124, 82, 170, 0.12)',
+        'candy-blue':   '0 8px 30px rgba(0, 150, 204, 0.12)',
+        'pink-btn':     '0 4px 16px rgba(224, 64, 160, 0.25)',
+        'purple-btn':   '0 4px 16px rgba(124, 82, 170, 0.25)',
+        'blue-btn':     '0 4px 12px rgba(0, 150, 204, 0.3)',
+      },
+    },
+  },
+};
+</script>
+
+<style>
+  body { font-family: 'DM Sans', system-ui, sans-serif; background: #fef7ff; color: #2e1a28; }
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    font-size: 20px;
+    line-height: 1;
+  }
+  .bouncy { transition: transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease; }
+  .bouncy:hover { transform: translateY(-3px); }
+  .pill-btn { transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease, background .2s ease; }
+  .pill-btn:hover { transform: scale(1.04); }
+  .pill-btn:active { transform: scale(0.97); }
+  .nav-item { transition: transform .2s ease, background .2s ease; }
+  .nav-item:hover { transform: translateX(4px); }
+  .donut-ring { transition: stroke-dashoffset 1.2s cubic-bezier(.34,1.56,.64,1); }
+  .progress-bar { transition: width 1s cubic-bezier(.34,1.56,.64,1); }
+  details[open] summary .chev { transform: rotate(180deg); }
+  .chev { transition: transform .2s ease; }
+  /* file-drop highlight */
+  .drop-active { background: #ffd6ee !important; border-color: #e040a0 !important; }
+  /* hide native date placeholder fancy stuff */
+  input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; }
+  /* scrollbar */
+  ::-webkit-scrollbar { height: 8px; width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #f0a0cc; border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: #fef7ff; }
+
+  /* toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #2e1a28; color: #fef7ff; padding: 12px 24px; border-radius: 999px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25); opacity: 0; pointer-events: none;
+    transition: all .3s cubic-bezier(.34,1.56,.64,1); z-index: 100; font-weight: 600;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body class="text-on-surface min-h-screen">
+
+<!-- ==================== SIDEBAR ==================== -->
+<aside id="sidebar" class="fixed left-0 top-0 h-full flex flex-col py-6 bg-surface shadow-xl w-64 z-40 hidden md:flex border-r border-outline-variant">
+  <div class="px-6 mb-8">
+    <h1 class="text-xl font-bold text-secondary">PHC Dashboard</h1>
+    <p class="text-xs text-on-surface-variant font-medium">Account Overview</p>
+  </div>
+  <nav id="sideNav" class="flex-1 space-y-2 px-2">
+    <!-- buttons injected by JS -->
+  </nav>
+  <div class="px-4 mt-auto">
+    <button id="employeeFilterBtn" class="pill-btn w-full bg-secondary text-on-secondary rounded-full py-3 px-4 flex items-center justify-center gap-2 font-bold shadow-purple-btn">
+      <span class="material-symbols-outlined" style="font-size:18px">filter_list</span>
+      Filter Employee
+    </button>
+    <div class="mt-6 flex items-center gap-3 px-2">
+      <div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-black border-2 border-primary">A</div>
+      <div>
+        <p class="text-xs font-bold">Admin User</p>
+        <p class="text-[10px] text-on-surface-variant">Regional Manager</p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ==================== MAIN ==================== -->
+<main class="md:ml-64 pb-24">
+
+  <!-- Top App Bar -->
+  <header class="flex justify-between items-center w-full px-4 sm:px-6 py-4 bg-surface shadow-[0_4px_16px_rgba(224,64,160,0.10)] sticky top-0 z-30">
+    <div class="flex items-center gap-3">
+      <button id="mobileMenu" class="md:hidden p-2 rounded-full text-primary hover:bg-primary-fixed">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+      <span class="text-xl sm:text-2xl font-black text-primary tracking-tight leading-tight">PHC<br class="sm:hidden"/> <span class="sm:inline">Performance</span></span>
+    </div>
+    <nav class="hidden lg:flex items-center gap-8">
+      <a class="font-bold text-primary border-b-4 border-primary pb-1" href="#">Dashboard</a>
+      <a class="font-bold text-on-surface-variant hover:text-secondary transition-colors" href="#">Analytics</a>
+      <a class="font-bold text-on-surface-variant hover:text-secondary transition-colors" href="#">Reports</a>
+      <a class="font-bold text-on-surface-variant hover:text-secondary transition-colors" href="#">Settings</a>
+    </nav>
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="hidden sm:flex items-center gap-2 bg-surface-container border border-outline-variant text-on-surface-variant px-3 py-2 rounded-full font-bold">
+        <span class="material-symbols-outlined" style="font-size:16px">language</span>
+        <span class="text-sm">ລາວ</span>
+      </div>
+      <button id="importBtn" class="pill-btn flex items-center gap-2 bg-surface-container border border-outline-variant text-on-surface-variant px-3 sm:px-4 py-2 rounded-full font-bold">
+        <span class="material-symbols-outlined" style="font-size:16px">upload_file</span>
+        <span class="hidden sm:inline">Import Excel</span>
+      </button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.xlsm" class="hidden"/>
+      <button id="exportBtn" class="pill-btn flex items-center gap-2 bg-primary text-on-primary px-3 sm:px-4 py-2 rounded-full font-bold shadow-pink-btn">
+        <span class="material-symbols-outlined" style="font-size:16px">download</span>
+        <span class="hidden sm:inline">Export Data</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="p-4 sm:p-6 space-y-8">
+
+    <!-- ==================== UPLOAD / EMPTY STATE ==================== -->
+    <section id="emptyState" class="bg-white p-8 sm:p-12 rounded-3xl shadow-candy-pink border-2 border-dashed border-primary-fixed text-center">
+      <div class="max-w-xl mx-auto">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-primary-container flex items-center justify-center mb-4 shadow-pink-btn">
+          <span class="material-symbols-outlined text-on-primary-container" style="font-size:40px">upload_file</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-primary mb-2">ນຳເຂົ້າຂໍ້ມູນ Excel</h2>
+        <p class="text-on-surface-variant mb-6">Drop ໄຟລ໌ .xlsx ມາວາງທີ່ນີ້ ຫຼື ກົດປຸ່ມເພື່ອເລືອກໄຟລ໌. ຮອງຮັບໂຄງສ້າງ pivot tables: Universe, Visit, Done, Conversion Close Tel, Conversion Acc call, Gogs, Link.</p>
+        <button id="emptyImportBtn" class="pill-btn inline-flex items-center gap-2 bg-primary text-on-primary px-8 py-4 rounded-full font-bold shadow-pink-btn text-lg">
+          <span class="material-symbols-outlined">file_upload</span>
+          ເລືອກໄຟລ໌ Excel
+        </button>
+        <p class="text-xs text-on-surface-variant mt-4">ຫຼື drag-and-drop ໄຟລ໌ມາທີ່ນີ້</p>
+      </div>
+    </section>
+
+    <!-- ==================== DASHBOARD CONTENT (hidden until file loaded) ==================== -->
+    <div id="dashboardContent" class="space-y-8 hidden">
+
+      <!-- Filter Section -->
+      <section class="bg-surface-container-low p-4 sm:p-6 rounded-3xl shadow-sm flex flex-col md:flex-row gap-4 md:gap-6 items-stretch md:items-end">
+        <div class="flex-1 w-full space-y-2">
+          <label class="text-sm font-bold text-secondary px-2">ເລືອກພະນັກງານ (Employee)</label>
+          <div class="relative">
+            <select id="employeeSelect" class="w-full appearance-none bg-surface border-none rounded-full px-6 py-3 focus:ring-2 focus:ring-primary shadow-sm text-on-surface cursor-pointer pr-12">
+              <option value="ALL">ທັງໝົດພະນັກງານ (All Employees)</option>
+            </select>
+            <span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-primary pointer-events-none">expand_more</span>
+          </div>
+        </div>
+        <div class="flex-1 w-full space-y-2">
+          <label class="text-sm font-bold text-secondary px-2">ຊ່ວງເວລາ (Date Range)</label>
+          <input id="dateInput" type="date" class="w-full appearance-none bg-surface border-none rounded-full px-6 py-3 focus:ring-2 focus:ring-primary shadow-sm text-on-surface"/>
+        </div>
+        <button id="searchBtn" class="pill-btn bg-tertiary text-on-tertiary h-[48px] px-8 rounded-full font-bold shadow-blue-btn">
+          ຄົ້ນຫາ
+        </button>
+        <button id="resetBtn" class="pill-btn bg-surface-container border border-outline-variant text-on-surface-variant h-[48px] px-6 rounded-full font-bold">
+          Reset
+        </button>
+      </section>
+
+      <!-- KPI Bento Grid -->
+      <section id="kpiGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <!-- Universe Card -->
+        <div id="universeCard" class="bg-white p-6 sm:p-8 rounded-3xl shadow-candy-pink border border-primary-fixed/30 bouncy flex flex-col">
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <span class="inline-block bg-primary-fixed text-on-primary-fixed text-[10px] font-black px-3 py-1 rounded-full mb-2 uppercase tracking-widest">Total PHC Account</span>
+              <h2 class="text-2xl sm:text-3xl font-black">Universe</h2>
+            </div>
+            <div class="p-4 bg-primary-container rounded-2xl shadow-pink-btn">
+              <span class="material-symbols-outlined text-on-primary-container" style="font-variation-settings:'FILL' 1; font-size:28px">public</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 mb-6">
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Active</p>
+              <p id="uniActive" class="text-xl sm:text-2xl font-black text-primary">—</p>
+            </div>
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Pending</p>
+              <p id="uniPending" class="text-xl sm:text-2xl font-black text-secondary">—</p>
+            </div>
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Done</p>
+              <p id="uniDone" class="text-xl sm:text-2xl font-black text-tertiary">—</p>
+            </div>
+          </div>
+          <div class="mt-auto space-y-3">
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span> Micro A</span>
+              <span id="uniMicroA" class="font-black">—</span>
+            </div>
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-secondary"></span> Micro B</span>
+              <span id="uniMicroB" class="font-black">—</span>
+            </div>
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span> Micro C</span>
+              <span id="uniMicroC" class="font-black">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visited Card -->
+        <div id="visitedCard" class="bg-white p-6 sm:p-8 rounded-3xl shadow-candy-purple border border-secondary-fixed/30 bouncy flex flex-col">
+          <div class="flex justify-between items-start mb-6">
+            <div>
+              <span class="inline-block bg-secondary-fixed text-on-secondary-container text-[10px] font-black px-3 py-1 rounded-full mb-2 uppercase tracking-widest">Visit PHC Account</span>
+              <h2 class="text-2xl sm:text-3xl font-black">Visited</h2>
+            </div>
+            <div class="p-4 bg-secondary-container rounded-2xl shadow-purple-btn">
+              <span class="material-symbols-outlined text-on-secondary-container" style="font-variation-settings:'FILL' 1; font-size:28px">location_on</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3 mb-6">
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Active</p>
+              <p id="visActive" class="text-xl sm:text-2xl font-black text-primary">—</p>
+            </div>
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Pending</p>
+              <p id="visPending" class="text-xl sm:text-2xl font-black text-secondary">—</p>
+            </div>
+            <div class="text-center p-3 sm:p-4 bg-surface-container rounded-2xl">
+              <p class="text-[10px] font-bold text-on-surface-variant uppercase mb-1">Done</p>
+              <p id="visDone" class="text-xl sm:text-2xl font-black text-tertiary">—</p>
+            </div>
+          </div>
+          <div class="mt-auto space-y-3">
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span> Micro A</span>
+              <span id="visMicroA" class="font-black">—</span>
+            </div>
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-secondary"></span> Micro B</span>
+              <span id="visMicroB" class="font-black">—</span>
+            </div>
+            <div class="flex justify-between items-center bg-surface-container-low p-3 rounded-full border border-outline-variant/30">
+              <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span> Micro C</span>
+              <span id="visMicroC" class="font-black">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Performance Overview -->
+      <section id="perfSection" class="bg-white p-6 sm:p-8 rounded-3xl shadow-candy-pink border border-primary-fixed/30">
+        <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+          <h3 class="text-xl sm:text-2xl font-black">Performance Overview</h3>
+          <div class="p-3 bg-tertiary-container/30 rounded-2xl">
+            <span class="material-symbols-outlined text-tertiary" style="font-variation-settings:'FILL' 1">analytics</span>
+          </div>
+        </div>
+        <div class="flex flex-col lg:flex-row items-center gap-8">
+          <!-- Donut -->
+          <div class="relative flex-shrink-0">
+            <svg width="180" height="180" viewBox="0 0 180 180" class="transform -rotate-90">
+              <circle cx="90" cy="90" r="74" fill="none" stroke="#ffd6ee" stroke-width="16"/>
+              <circle id="donutRing" class="donut-ring" cx="90" cy="90" r="74" fill="none" stroke="#e040a0" stroke-width="16" stroke-linecap="round"
+                stroke-dasharray="464.96" stroke-dashoffset="464.96"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="achPct" class="text-3xl sm:text-4xl font-black text-primary">0%</span>
+              <span class="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Achievement</span>
+            </div>
+          </div>
+          <div class="flex-1 w-full space-y-4">
+            <div>
+              <div class="flex justify-between items-center mb-2 px-3">
+                <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-primary-fixed border border-primary"></span> Total Universe</span>
+                <span id="totalUniverseLabel" class="font-black">0</span>
+              </div>
+              <div class="h-4 bg-surface-container rounded-full overflow-hidden">
+                <div class="h-full bg-primary-fixed rounded-full" style="width:100%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-2 px-3">
+                <span class="flex items-center gap-2 font-bold text-sm"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span> Total Visited</span>
+                <span id="totalVisitedLabel" class="font-black">0</span>
+              </div>
+              <div class="h-4 bg-surface-container rounded-full overflow-hidden">
+                <div id="visitedBar" class="progress-bar h-full bg-primary rounded-full" style="width:0%"></div>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant text-right">Progress toward 100% Target</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tables Section -->
+      <section id="tablesSection" class="space-y-8">
+        <!-- injected by JS -->
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<!-- toast -->
+<div id="toast" class="toast">Toast</div>
+
+<!-- ==================== APP LOGIC ==================== -->
+<script>
+(function () {
+  'use strict';
+
+  // ========== STATE ==========
+  const STATE = {
+    rawWorkbook: null,
+    // parsed data: per HNA per Micro per KPI
+    data: null, // { employees: ['HNA 401',...], byEmployee: {emp: {micro: {kpi: {universe, visit, done, convTel, convAcc, cogs, link}}}} }
+    currentEmployee: 'ALL',
+    currentSection: 'overview', // 'overview' | 'visited' | 'microA' | 'microB' | 'microC'
+    dateFilter: null,
+  };
+
+  const SECTIONS = [
+    { id: 'overview', label: 'Universe', icon: 'language' },
+    { id: 'visited',  label: 'Visited',  icon: 'location_on' },
+    { id: 'microA',   label: 'Micro A',  icon: 'filter_1' },
+    { id: 'microB',   label: 'Micro B',  icon: 'filter_2' },
+    { id: 'microC',   label: 'Micro C',  icon: 'filter_3' },
+  ];
+
+  const KPI_LIST = [
+    { key: 'BR',     label: 'BR (Hospital)' },
+    { key: 'Penta1', label: 'Penta 1 (IF)' },
+    { key: 'MR1',    label: 'MR1 (FO)' },
+    { key: 'MR2',    label: 'MR2 (FDB)' },
+  ];
+
+  const MICROS = ['Micro A', 'Micro B', 'Micro C'];
+
+  // ========== UTILITIES ==========
+  const fmt = (n) => {
+    if (n === null || n === undefined || isNaN(n)) return '0';
+    const v = Math.round(n);
+    return v.toLocaleString('en-US');
+  };
+  const fmtPct = (n) => {
+    if (n === null || n === undefined || isNaN(n)) return '0%';
+    return Math.round(n) + '%';
+  };
+  const toNum = (v) => {
+    if (v === null || v === undefined || v === '') return 0;
+    if (typeof v === 'number') return v;
+    const s = String(v).replace(/,/g, '').trim();
+    const n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  };
+  const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const normLower = (s) => norm(s).toLowerCase();
+
+  function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = isError ? '#dc2626' : '#2e1a28';
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // ========== EXCEL PARSING ==========
+  // Sheets we expect:
+  //   Universe, Visit, Done -> rows produce {count, BR, Penta1, MR1, MR2}
+  //   Conversion Close Tel  -> {count, value}
+  //   Conversion Acc call   -> {count, value}
+  //   Gogs                  -> {count, value}
+  //   Link                  -> {count, value}
+  //
+  // Layout (single-filter pivot):
+  //   Row labels alternate between:  "HNA 4xx" (header), then "Micro A", "Micro B", "Micro C", "Total"
+  //   Followed by next HNA group. Ends with "Grand Total".
+
+  function parseSheetMatrix(ws) {
+    // returns array of arrays; preserve blank rows so we can read layout
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+  }
+
+  // detect column count: for Universe/Visit/Done: count + 4 kpi numbers
+  function parsePivot(ws, mode) {
+    if (!ws) return null;
+    const rows = parseSheetMatrix(ws);
+    if (!rows.length) return null;
+
+    // Find header row: first row with non-empty first cell that contains "Row Labels"
+    // and skip until next HNA marker
+    const result = {}; // { 'HNA 401': { 'Micro A': {...}, 'Micro B': {...}, 'Micro C': {...}, 'Total': {...} }, ... GrandTotal: {} }
+    let currentEmp = null;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const first = norm(row[0]);
+      if (!first) continue;
+
+      // header skip
+      if (/^row labels?$/i.test(first)) continue;
+
+      // HNA group header (alone on a row)
+      if (/^HNA\s*\d+/i.test(first)) {
+        currentEmp = first.replace(/\s+/g, ' ').trim();
+        if (!result[currentEmp]) result[currentEmp] = {};
+        continue;
+      }
+
+      // Micro / Total / Grand Total rows
+      const microKey = MICROS.find(m => normLower(first).startsWith(normLower(m)));
+      const isTotalRow = /^total$/i.test(first);
+      const isGrand = /^grand\s*total$/i.test(first);
+
+      if (microKey || isTotalRow || isGrand) {
+        const bucket = {};
+        if (mode === 'multi') {
+          bucket.count  = toNum(row[1]);
+          bucket.BR     = toNum(row[2]);
+          bucket.Penta1 = toNum(row[3]);
+          bucket.MR1    = toNum(row[4]);
+          bucket.MR2    = toNum(row[5]);
+        } else {
+          // single-value sheets: count then value
+          bucket.count  = toNum(row[1]);
+          bucket.value  = toNum(row[2]);
+        }
+        if (isGrand) {
+          result.__grandTotal = bucket;
+        } else if (isTotalRow) {
+          if (currentEmp) result[currentEmp].Total = bucket;
+        } else {
+          if (currentEmp) result[currentEmp][microKey] = bucket;
+        }
+      }
+    }
+    return result;
+  }
+
+  function findSheet(wb, candidates) {
+    const names = wb.SheetNames;
+    for (const cand of candidates) {
+      const target = normLower(cand);
+      // try exact (normalized)
+      const exact = names.find(n => normLower(n) === target);
+      if (exact) return wb.Sheets[exact];
+      // try contains
+      const partial = names.find(n => normLower(n).includes(target));
+      if (partial) return wb.Sheets[partial];
+    }
+    return null;
+  }
+
+  function parseWorkbook(wb) {
+    const universe = parsePivot(findSheet(wb, ['Universe']), 'multi');
+    const visit    = parsePivot(findSheet(wb, ['Visit']), 'multi');
+    const done     = parsePivot(findSheet(wb, ['Done']), 'multi');
+    const convTel  = parsePivot(findSheet(wb, ['Conversion Close Tel', 'Conv Tel', 'Close Tel']), 'single');
+    const convAcc  = parsePivot(findSheet(wb, ['Conversion Acc call', 'Conv Acc', 'Acc call']), 'single');
+    const gogs     = parsePivot(findSheet(wb, ['Gogs', 'COGS', 'Cogs']), 'single');
+    const link     = parsePivot(findSheet(wb, ['Link']), 'single');
+
+    if (!universe || !visit) {
+      throw new Error('ບໍ່ພົບ sheet "Universe" ຫຼື "Visit" ໃນໄຟລ໌ Excel.');
+    }
+
+    // Collect employees from any sheet
+    const empSet = new Set();
+    [universe, visit, done, convTel, convAcc, gogs, link].forEach(s => {
+      if (s) Object.keys(s).forEach(k => { if (k !== '__grandTotal') empSet.add(k); });
+    });
+    const employees = Array.from(empSet).sort();
+
+    return { employees, universe, visit, done, convTel, convAcc, gogs, link };
+  }
+
+  // ========== AGGREGATION ==========
+  // for a given employee filter (string or 'ALL') and section filter,
+  // compute aggregate values needed by the UI.
+  function aggregateData() {
+    const data = STATE.data;
+    const emp = STATE.currentEmployee;
+    const section = STATE.currentSection;
+
+    // Helper: sum buckets per Micro from a parsed sheet (multi or single)
+    function sumByMicro(sheet) {
+      const out = { 'Micro A': null, 'Micro B': null, 'Micro C': null, Total: null };
+      MICROS.forEach(m => out[m] = { count:0, BR:0, Penta1:0, MR1:0, MR2:0, value:0 });
+      out.Total = { count:0, BR:0, Penta1:0, MR1:0, MR2:0, value:0 };
+
+      if (!sheet) return out;
+
+      const empsToSum = (emp === 'ALL') ? Object.keys(sheet).filter(k => k !== '__grandTotal') : [emp];
+      empsToSum.forEach(e => {
+        const grp = sheet[e];
+        if (!grp) return;
+        MICROS.forEach(m => {
+          const b = grp[m];
+          if (!b) return;
+          out[m].count  += b.count  || 0;
+          out[m].BR     += b.BR     || 0;
+          out[m].Penta1 += b.Penta1 || 0;
+          out[m].MR1    += b.MR1    || 0;
+          out[m].MR2    += b.MR2    || 0;
+          out[m].value  += b.value  || 0;
+        });
+        // total row
+        const t = grp.Total;
+        if (t) {
+          out.Total.count  += t.count  || 0;
+          out.Total.BR     += t.BR     || 0;
+          out.Total.Penta1 += t.Penta1 || 0;
+          out.Total.MR1    += t.MR1    || 0;
+          out.Total.MR2    += t.MR2    || 0;
+          out.Total.value  += t.value  || 0;
+        }
+      });
+      return out;
+    }
+
+    return {
+      universe: sumByMicro(data.universe),
+      visit:    sumByMicro(data.visit),
+      done:     sumByMicro(data.done),
+      convTel:  sumByMicro(data.convTel),
+      convAcc:  sumByMicro(data.convAcc),
+      gogs:     sumByMicro(data.gogs),
+      link:     sumByMicro(data.link),
+      section,
+      emp,
+    };
+  }
+
+  // ========== RENDERING ==========
+  function renderSidebar() {
+    const nav = document.getElementById('sideNav');
+    nav.innerHTML = '';
+    SECTIONS.forEach(s => {
+      const active = (s.id === STATE.currentSection);
+      const a = document.createElement('a');
+      a.href = '#';
+      a.dataset.section = s.id;
+      a.className = 'nav-item flex items-center gap-3 rounded-full px-4 py-3 ' +
+        (active
+          ? 'bg-primary-container text-on-primary-container font-bold'
+          : 'text-on-surface-variant hover:bg-secondary-container/50');
+      a.innerHTML = `
+        <span class="material-symbols-outlined" style="font-size:20px">${s.icon}</span>
+        <span class="font-medium text-sm">${s.label}</span>
+      `;
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        STATE.currentSection = s.id;
+        renderAll();
+        // close mobile sidebar
+        if (window.innerWidth < 768) document.getElementById('sidebar').classList.add('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      nav.appendChild(a);
+    });
+  }
+
+  function renderEmployeeSelect() {
+    const sel = document.getElementById('employeeSelect');
+    const cur = sel.value || 'ALL';
+    sel.innerHTML = '<option value="ALL">ທັງໝົດພະນັກງານ (All Employees)</option>';
+    STATE.data.employees.forEach(e => {
+      const opt = document.createElement('option');
+      opt.value = e;
+      opt.textContent = e;
+      sel.appendChild(opt);
+    });
+    sel.value = STATE.data.employees.includes(cur) || cur === 'ALL' ? cur : 'ALL';
+  }
+
+  function renderKPI(agg) {
+    const u = agg.universe, v = agg.visit, d = agg.done;
+    const uActive  = u.Total.count;
+    const vActive  = v.Total.count;
+    const dActive  = d.Total.count;
+    const uDone    = dActive;
+    const uPending = Math.max(uActive - vActive, 0);
+    const vDone    = dActive;
+    const vPending = Math.max(vActive - dActive, 0);
+
+    document.getElementById('uniActive').textContent  = fmt(uActive);
+    document.getElementById('uniPending').textContent = fmt(uPending);
+    document.getElementById('uniDone').textContent    = fmt(uDone);
+    document.getElementById('uniMicroA').textContent  = fmt(u['Micro A'].count);
+    document.getElementById('uniMicroB').textContent  = fmt(u['Micro B'].count);
+    document.getElementById('uniMicroC').textContent  = fmt(u['Micro C'].count);
+
+    document.getElementById('visActive').textContent  = fmt(vActive);
+    document.getElementById('visPending').textContent = fmt(vPending);
+    document.getElementById('visDone').textContent    = fmt(vDone);
+    document.getElementById('visMicroA').textContent  = fmt(v['Micro A'].count);
+    document.getElementById('visMicroB').textContent  = fmt(v['Micro B'].count);
+    document.getElementById('visMicroC').textContent  = fmt(v['Micro C'].count);
+
+    // section-based card visibility
+    const universeCard = document.getElementById('universeCard');
+    const visitedCard  = document.getElementById('visitedCard');
+    const grid = document.getElementById('kpiGrid');
+
+    universeCard.classList.remove('hidden');
+    visitedCard.classList.remove('hidden');
+    grid.classList.remove('xl:grid-cols-1', 'xl:grid-cols-2');
+    grid.classList.add('xl:grid-cols-2');
+
+    if (STATE.currentSection === 'overview') {
+      // both visible
+    } else if (STATE.currentSection === 'visited') {
+      universeCard.classList.add('hidden');
+      grid.classList.remove('xl:grid-cols-2');
+      grid.classList.add('xl:grid-cols-1');
+    } else {
+      // micro filters: show both cards but section tables filter
+    }
+  }
+
+  function renderPerformance(agg) {
+    const totalU = agg.universe.Total.count;
+    const totalV = agg.visit.Total.count;
+    const pct = totalU > 0 ? (totalV / totalU) * 100 : 0;
+
+    document.getElementById('achPct').textContent = fmtPct(pct);
+    document.getElementById('totalUniverseLabel').textContent = fmt(totalU);
+    document.getElementById('totalVisitedLabel').textContent = fmt(totalV);
+
+    const circumference = 2 * Math.PI * 74; // 464.96
+    const offset = circumference * (1 - Math.min(pct, 100) / 100);
+    const ring = document.getElementById('donutRing');
+    requestAnimationFrame(() => {
+      ring.style.strokeDashoffset = offset.toFixed(2);
+    });
+
+    const bar = document.getElementById('visitedBar');
+    requestAnimationFrame(() => {
+      bar.style.width = Math.min(pct, 100).toFixed(1) + '%';
+    });
+  }
+
+  function achColor(pct) {
+    if (pct >= 90) return 'text-tertiary';
+    if (pct >= 75) return 'text-primary';
+    if (pct >= 60) return 'text-secondary';
+    return 'text-error';
+  }
+
+  function renderTables(agg) {
+    const wrap = document.getElementById('tablesSection');
+    wrap.innerHTML = '';
+
+    let microsToRender = MICROS;
+    if (STATE.currentSection === 'microA') microsToRender = ['Micro A'];
+    if (STATE.currentSection === 'microB') microsToRender = ['Micro B'];
+    if (STATE.currentSection === 'microC') microsToRender = ['Micro C'];
+    if (STATE.currentSection === 'visited') microsToRender = MICROS;
+
+    microsToRender.forEach((m, idx) => {
+      const color = m === 'Micro A' ? 'primary'
+                 : m === 'Micro B' ? 'secondary'
+                 : 'tertiary';
+      const shadow = m === 'Micro A' ? 'shadow-candy-pink'
+                  :  m === 'Micro B' ? 'shadow-candy-purple'
+                  :  'shadow-candy-blue';
+      const filterNum = m === 'Micro A' ? '1' : m === 'Micro B' ? '2' : '3';
+
+      const card = document.createElement('div');
+      card.className = 'space-y-4';
+
+      // Build rows: one per KPI
+      const u = agg.universe[m];
+      const v = agg.visit[m];
+      const ct = agg.convTel[m];
+      const ca = agg.convAcc[m];
+      const cogs = agg.gogs[m];
+      const link = agg.link[m];
+
+      function rowFor(kpi) {
+        const uniVal = toNum(u[kpi.key]);
+        const actVal = toNum(v[kpi.key]);
+        const ach = uniVal > 0 ? (actVal / uniVal) * 100 : 0;
+        // Reco / ConvTel / ConvAcc / Cogs / Link: pivot only gives totals per micro, not per KPI.
+        // We distribute by KPI proportion of Universe so numbers are meaningful per row.
+        const microUniTotal = (toNum(u.BR) + toNum(u.Penta1) + toNum(u.MR1) + toNum(u.MR2)) || 1;
+        const share = uniVal / microUniTotal;
+        const reco    = Math.round(toNum(v[kpi.key]));
+        const ctVal   = Math.round(toNum(ct.value) * share);
+        const caVal   = Math.round(toNum(ca.value) * share);
+        const cogsVal = Math.round(toNum(cogs.value) * share);
+        const linkVal = Math.round(toNum(link.value) * share);
+        const convAccPct = reco > 0 ? Math.round((caVal / Math.max(reco,1)) * 100) : 0;
+        return { kpi: kpi.label, uni: uniVal, act: actVal, ach, reco, ct: ctVal, ca: convAccPct, cogs: cogsVal, link: linkVal };
+      }
+      const rows = KPI_LIST.map(rowFor);
+      const totals = rows.reduce((acc, r) => {
+        acc.uni += r.uni; acc.act += r.act;
+        acc.reco += r.reco; acc.ct += r.ct;
+        acc.cogs += r.cogs; acc.link += r.link;
+        return acc;
+      }, { uni:0, act:0, reco:0, ct:0, cogs:0, link:0 });
+      const totalAch = totals.uni > 0 ? (totals.act / totals.uni) * 100 : 0;
+      const totalCa  = totals.reco > 0 ? Math.round((rows.reduce((s,r)=>s + (r.ca*r.reco/100),0) / totals.reco) * 100) : 0;
+
+      const rowsHtml = rows.map(r => `
+        <tr class="hover:bg-surface-container-low transition-colors">
+          <td class="px-4 sm:px-6 py-4 font-bold text-on-surface whitespace-nowrap">${r.kpi}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(r.uni)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center font-bold">${fmt(r.act)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center font-black ${achColor(r.ach)}">${fmtPct(r.ach)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(r.reco)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(r.ct)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmtPct(r.ca)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(r.cogs)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">
+            <button class="p-1.5 rounded-full bg-${color}/10 text-${color} hover:bg-${color} hover:text-white transition-colors" title="${r.link} links">
+              <span class="material-symbols-outlined" style="font-size:16px">link</span>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      const totalRowHtml = `
+        <tr class="bg-${color === 'primary' ? 'primary-fixed' : color === 'secondary' ? 'secondary-fixed' : 'tertiary-fixed'} font-black">
+          <td class="px-4 sm:px-6 py-4 text-${color}">TOTAL · ${m}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(totals.uni)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(totals.act)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center ${achColor(totalAch)}">${fmtPct(totalAch)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(totals.reco)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(totals.ct)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmtPct(totalCa)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center">${fmt(totals.cogs)}</td>
+          <td class="px-3 sm:px-4 py-4 text-center"></td>
+        </tr>
+      `;
+
+      card.innerHTML = `
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-${color} flex items-center justify-center text-white shadow-${color === 'primary' ? 'pink' : color === 'secondary' ? 'purple' : 'blue'}-btn">
+            <span class="material-symbols-outlined">filter_${filterNum}</span>
+          </div>
+          <h3 class="text-xl sm:text-2xl font-black">${m} Section</h3>
+        </div>
+        <div class="overflow-x-auto rounded-3xl ${shadow} border border-outline-variant bg-white">
+          <table class="w-full text-left border-collapse min-w-[900px]">
+            <thead>
+              <tr class="bg-${color === 'primary' ? 'primary-fixed' : color === 'secondary' ? 'secondary-fixed' : 'tertiary-fixed'}/40 border-b border-outline-variant">
+                <th class="px-4 sm:px-6 py-4 text-[11px] font-black text-${color} uppercase tracking-widest">KPI Indicator</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Universe</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Actual</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Ach %</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Reco</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Conv Tel</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Conv Acc</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Cogs</th>
+                <th class="px-3 sm:px-4 py-4 text-[11px] font-black text-secondary uppercase tracking-widest text-center">Link</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-container text-sm">
+              ${rowsHtml}
+              ${totalRowHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+      wrap.appendChild(card);
+    });
+
+    // empty state for sections with no data
+    if (!microsToRender.length) {
+      wrap.innerHTML = '<p class="text-center text-on-surface-variant py-8">ບໍ່ມີຂໍ້ມູນສຳລັບການເລືອກນີ້</p>';
+    }
+  }
+
+  function renderAll() {
+    if (!STATE.data) return;
+    const agg = aggregateData();
+    renderSidebar();
+    renderKPI(agg);
+    renderPerformance(agg);
+    renderTables(agg);
+
+    // header context: show current employee
+    const sel = document.getElementById('employeeSelect');
+    if (sel) sel.value = STATE.currentEmployee;
+  }
+
+  // ========== EXPORT ==========
+  function doExport() {
+    if (!STATE.data) {
+      showToast('ກະລຸນາ Import ໄຟລ໌ Excel ກ່ອນ', true);
+      return;
+    }
+    const agg = aggregateData();
+    const wb = XLSX.utils.book_new();
+
+    // Summary sheet
+    const summaryRows = [
+      ['PHC Performance Dashboard — Export'],
+      ['Employee filter', STATE.currentEmployee],
+      ['Section view',    STATE.currentSection],
+      ['Generated at',    new Date().toLocaleString()],
+      [],
+      ['Metric', 'Universe', 'Visit', 'Done'],
+      ['Total Active',  agg.universe.Total.count, agg.visit.Total.count, agg.done.Total.count],
+      ['Micro A',       agg.universe['Micro A'].count, agg.visit['Micro A'].count, agg.done['Micro A'].count],
+      ['Micro B',       agg.universe['Micro B'].count, agg.visit['Micro B'].count, agg.done['Micro B'].count],
+      ['Micro C',       agg.universe['Micro C'].count, agg.visit['Micro C'].count, agg.done['Micro C'].count],
+      [],
+      ['Achievement %', agg.universe.Total.count > 0
+        ? Math.round((agg.visit.Total.count / agg.universe.Total.count) * 100)
+        : 0],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary');
+
+    // Per-Micro detail
+    MICROS.forEach(m => {
+      const rows = [
+        [`${m} — KPI Detail`],
+        ['Employee filter', STATE.currentEmployee],
+        [],
+        ['KPI', 'Universe', 'Actual', 'Ach %'],
+        ...KPI_LIST.map(k => {
+          const u = toNum(agg.universe[m][k.key]);
+          const a = toNum(agg.visit[m][k.key]);
+          const ach = u > 0 ? Math.round((a/u)*100) : 0;
+          return [k.label, u, a, ach + '%'];
+        }),
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), m);
+    });
+
+    const fname = `PHC_Dashboard_${STATE.currentEmployee.replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    showToast('Export ສຳເລັດ: ' + fname);
+  }
+
+  // ========== FILE HANDLING ==========
+  function readFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        STATE.rawWorkbook = wb;
+        STATE.data = parseWorkbook(wb);
+        STATE.currentEmployee = 'ALL';
+        STATE.currentSection = 'overview';
+        // show dashboard, hide empty
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('dashboardContent').classList.remove('hidden');
+        renderEmployeeSelect();
+        renderAll();
+        showToast(`ໂຫຼດສຳເລັດ: ${file.name}`);
+      } catch (err) {
+        console.error(err);
+        showToast('ໂຫຼດໄຟລ໌ບໍ່ສຳເລັດ: ' + err.message, true);
+      }
+    };
+    reader.onerror = () => showToast('ອ່ານໄຟລ໌ບໍ່ໄດ້', true);
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ========== EVENT WIRING ==========
+  function bindEvents() {
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('importBtn').addEventListener('click', () => fileInput.click());
+    document.getElementById('emptyImportBtn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => readFile(e.target.files[0]));
+
+    // drag and drop on empty state
+    const drop = document.getElementById('emptyState');
+    ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      drop.classList.add('drop-active');
+    }));
+    ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation();
+      drop.classList.remove('drop-active');
+    }));
+    drop.addEventListener('drop', (e) => {
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) readFile(f);
+    });
+
+    // Search button
+    document.getElementById('searchBtn').addEventListener('click', () => {
+      STATE.currentEmployee = document.getElementById('employeeSelect').value || 'ALL';
+      STATE.dateFilter = document.getElementById('dateInput').value || null;
+      renderAll();
+      showToast('ກອງຂໍ້ມູນແລ້ວ');
+    });
+
+    document.getElementById('employeeSelect').addEventListener('change', (e) => {
+      STATE.currentEmployee = e.target.value || 'ALL';
+      renderAll();
+    });
+
+    // Reset
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      STATE.currentEmployee = 'ALL';
+      STATE.currentSection = 'overview';
+      STATE.dateFilter = null;
+      document.getElementById('dateInput').value = '';
+      renderAll();
+      showToast('Reset ການກອງແລ້ວ');
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', doExport);
+
+    // sidebar filter btn -> just toggle employee select focus
+    document.getElementById('employeeFilterBtn').addEventListener('click', () => {
+      const sel = document.getElementById('employeeSelect');
+      if (sel) { sel.focus(); sel.click && sel.click(); }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // mobile sidebar toggle
+    document.getElementById('mobileMenu').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('hidden');
+    });
+  }
+
+  // ========== INIT ==========
+  renderSidebar();
+  bindEvents();
+})();
+</script>
+</body>
+</html>
